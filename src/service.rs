@@ -784,6 +784,16 @@ impl IVibrator for VibratorService {
             };
             (inner.amplitude, inner.f0_hz)
         };
+        // without a PCM FIFO the motor plays a RAM tap at `amp`, so carry the step scale there
+        let amp = if crate::motor::NO_PCM_FIFO.load(std::sync::atomic::Ordering::Relaxed) {
+            amp * composite
+                .iter()
+                .filter(|c| c.primitive != CompositePrimitive::NOOP)
+                .map(|c| c.scale.clamp(0.0, 1.0))
+                .fold(0.0, f32::max)
+        } else {
+            amp
+        };
         let pcm = Arc::new(synth::synthesize_compose(composite, 1.0, f0_hz));
         if pcm.is_empty() {
             if let Some(c) = callback {

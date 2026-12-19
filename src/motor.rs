@@ -2,7 +2,7 @@ use std::ffi::{c_char, c_int, c_long, c_ulong, c_void, CString};
 use std::fs;
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -73,6 +73,7 @@ impl Motor {
             .unwrap_or(false);
 
         let (wave_fd, custom_wave_id, period_size) = open_custom_wave(&sysfs_dir);
+        NO_PCM_FIFO.store(wave_fd < 0 || custom_wave_id < 0, Ordering::Relaxed);
         let f0_raw = read_sysfs_i32(&sysfs_dir, "f0_value")
             .or_else(|| read_sysfs_i32(&sysfs_dir, "f0"))
             .unwrap_or(1700);
@@ -480,6 +481,9 @@ fn read_sysfs_i32(dir: &PathBuf, node: &str) -> Option<i32> {
         .find(|s| !s.is_empty() && *s != "-")
         .and_then(|s| s.parse::<i32>().ok())
 }
+
+/// Set when the chip has no custom_wave FIFO, so PCM sample levels never reach it.
+pub static NO_PCM_FIFO: AtomicBool = AtomicBool::new(false);
 
 const AW8624_NAME: &str = "aw8624_haptic";
 const AW8624_GAIN_MAX: i32 = 0x80;
