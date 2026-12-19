@@ -86,6 +86,10 @@ impl Motor {
         let _ = fs::write(sysfs_dir.join("auto_boost"), "1");
         let _ = fs::write(sysfs_dir.join("ram_vbat_comp"), "0");
         let _ = fs::write(sysfs_dir.join("bst_vol"), "106 95");
+        if aw8624 {
+            // opt in to linear tap levels; kernels without the switch keep full-strength taps
+            let _ = fs::write(sysfs_dir.join("linear_level"), "1");
+        }
 
         let mut m = Motor {
             sysfs_dir,
